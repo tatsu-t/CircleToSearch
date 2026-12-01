@@ -1201,16 +1201,20 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
 
                             // Pre-scan: start the instant OCR NOW, in parallel
                             // with the overlay launch — the overlay adopts it
-                            // through InstantOcrStore when it composes.
-                            val ocrScanState = InstantOcrStore.beginScan(copy)
-                            instantScanJob?.cancel()
-                            instantScanJob = instantOcrScope.launch {
-                                val output = InstantOcrScanner.scan(
-                                    applicationContext,
-                                    copy,
-                                ) { ocrScanState.regions = it }
-                                ocrScanState.words = output?.words
-                                ocrScanState.done = true
+                            // through InstantOcrStore when it composes. Skipped
+                            // when the user turned the pre-scan off in settings;
+                            // the overlay then scans on demand instead.
+                            if (UIPreferences(applicationContext).isInstantOcrPrescanEnabled()) {
+                                val ocrScanState = InstantOcrStore.beginScan(copy)
+                                instantScanJob?.cancel()
+                                instantScanJob = instantOcrScope.launch {
+                                    val output = InstantOcrScanner.scan(
+                                        applicationContext,
+                                        copy,
+                                    ) { ocrScanState.regions = it }
+                                    ocrScanState.words = output?.words
+                                    ocrScanState.done = true
+                                }
                             }
                             // Launch Overlay Immediately
                             launchOverlay(searchModeOverride)

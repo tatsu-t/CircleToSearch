@@ -34,6 +34,7 @@ class UIPreferences(context: Context) {
         private const val KEY_DARK_MODE = "is_dark_mode"
         private const val KEY_SHOW_GRADIENT_BORDER = "show_gradient_border"
         private const val KEY_SHOW_FRIENDLY_MESSAGES = "show_friendly_messages"
+        private const val KEY_INSTANT_OCR_PRESCAN = "instant_ocr_prescan"
         private const val KEY_SEARCH_ENGINE_ORDER = "search_engine_order"
         private const val KEY_WEB_ENGINE_ORDER = "web_engine_order"
         private const val KEY_USE_GOOGLE_LENS_ONLY = "use_google_lens_only"
@@ -170,6 +171,18 @@ class UIPreferences(context: Context) {
 
     fun setShowFriendlyMessages(isEnabled: Boolean) {
         prefs.edit().putBoolean(KEY_SHOW_FRIENDLY_MESSAGES, isEnabled).apply()
+    }
+
+    // Instant OCR pre-scan: when on, the accessibility service starts recognizing
+    // the capture's text in the background the moment a screenshot lands. When
+    // off, no scan runs until a feature asks for the words (word selection,
+    // SmartScan), which keeps the overlay light on slower devices.
+    fun isInstantOcrPrescanEnabled(): Boolean {
+        return prefs.getBoolean(KEY_INSTANT_OCR_PRESCAN, true)
+    }
+
+    fun setInstantOcrPrescanEnabled(isEnabled: Boolean) {
+        prefs.edit().putBoolean(KEY_INSTANT_OCR_PRESCAN, isEnabled).apply()
     }
 
     fun getSearchEngineOrder(): String? {

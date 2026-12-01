@@ -67,6 +67,7 @@ fun SettingsScreen(
     val context = LocalContext.current
     
     var showFriendlyMessages by remember { mutableStateOf(uiPreferences.isShowFriendlyMessages()) }
+    var instantOcrPrescan by remember { mutableStateOf(uiPreferences.isInstantOcrPrescanEnabled()) }
     val initialOrderString = uiPreferences.getSearchEngineOrder()
     val allEngines = SearchEngine.values()
     
@@ -89,6 +90,10 @@ fun SettingsScreen(
 
     LaunchedEffect(showFriendlyMessages) {
         uiPreferences.setShowFriendlyMessages(showFriendlyMessages)
+    }
+
+    LaunchedEffect(instantOcrPrescan) {
+        uiPreferences.setInstantOcrPrescanEnabled(instantOcrPrescan)
     }
 
     LaunchedEffect(engineOrder.toList()) {
@@ -128,6 +133,14 @@ fun SettingsScreen(
                 icon = Icons.Default.ChatBubbleOutline,
                 checked = showFriendlyMessages,
                 onCheckedChange = { showFriendlyMessages = it }
+            )
+
+            SettingsToggleItem(
+                title = stringResource(R.string.setting_instant_ocr_prescan_title),
+                subtitle = stringResource(R.string.setting_instant_ocr_prescan_subtitle),
+                icon = Icons.Default.TextFields,
+                checked = instantOcrPrescan,
+                onCheckedChange = { instantOcrPrescan = it }
             )
 
             Spacer(modifier = Modifier.height(16.dp))

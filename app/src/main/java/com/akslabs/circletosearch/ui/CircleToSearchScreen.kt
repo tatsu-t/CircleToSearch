@@ -1198,6 +1198,9 @@ fun CircleToSearchScreen(
     // OCR finished with no words (plan failed / nothing recognized): stop the scan
     // animation instead of breathing over the image forever.
     var instantOcrDone by remember { mutableStateOf(false) }
+    // Capture whose instant OCR was requested on demand (pre-scan setting off):
+    // the scan effect below runs the scan for exactly this bitmap instance.
+    var instantOcrRequestedFor by remember { mutableStateOf<Bitmap?>(null) }
     // A word selection in the instant-OCR overlay hides the bottom bar; tapping outside the
     // text clears the selection and the bar comes back.
     var wordSelected by remember { mutableStateOf(false) }
@@ -1370,7 +1373,8 @@ fun CircleToSearchScreen(
             val rawH = maxY - minY
             val minDim = with(density) { 16.dp.toPx() }
             val degenerate =
-                bmp != null && instantWords != null && (rawH < minDim || rawW < minDim)
+                bmp != null && (rawH < minDim || rawW < minDim) &&
+                    (instantWords != null || !uiPreferences.isInstantOcrPrescanEnabled())
             if (degenerate) {
                 currentPathPoints.clear() // Hide the drawn stroke
                 val t = fitMapping(viewW.toFloat(), viewH.toFloat(), bmp.width.toFloat(), bmp.height.toFloat())
@@ -1381,6 +1385,9 @@ fun CircleToSearchScreen(
                     t.unmapX(maxX + pad).toInt().coerceIn(0, bmp.width),
                     t.unmapY(maxY + pad).toInt().coerceIn(0, bmp.height),
                 )
+                // Pre-scan off and no words yet: start this capture's scan now —
+                // the word overlay applies the pending region when the words land.
+                if (instantWords == null) instantOcrRequestedFor = bmp
             } else {
                 val border = 20
                 val rect = android.graphics.Rect(
@@ -1458,7 +1465,7 @@ fun CircleToSearchScreen(
     // pipeline, no translation) — shown as tappable words over the frozen capture.
     // Keyed on [ocrScanGeneration] too: picking different OCR languages re-runs the
     // recognition over the same capture with the new whitelist.
-    LaunchedEffect(screenshot, ocrScanGeneration) {
+    LaunchedEffect(screenshot, ocrScanGeneration, instantOcrRequestedFor) {
         instantWords = null
         instantRegions = null
         instantOcrDone = false
@@ -1469,11 +1476,19 @@ fun CircleToSearchScreen(
         // so a null here means "scan inline with the current languages".
         val preScan = InstantOcrStore.stateFor(bmp)
         if (preScan == null) {
-            // No capture-time scan runs for this image (gallery pick, assistant
-            // capture): scan here, exactly as before.
-            val output = InstantOcrScanner.scan(context, bmp) { instantRegions = it }
-            instantWords = output?.words
-            instantOcrDone = true
+            if (!uiPreferences.isInstantOcrPrescanEnabled() && instantOcrRequestedFor !== bmp) {
+                // Pre-scan is off and nothing has asked for this capture's words
+                // yet: stay idle — no scan, no animation. A word-select stroke
+                // starts the scan on demand (see endCircleDrag), and SmartScan
+                // follows automatically once the words land.
+                instantOcrDone = true
+            } else {
+                // No capture-time scan runs for this image (gallery pick, assistant
+                // capture), or the words were requested on demand: scan here.
+                val output = InstantOcrScanner.scan(context, bmp) { instantRegions = it }
+                instantWords = output?.words
+                instantOcrDone = true
+            }
         } else {
             // Adopt the capture-time scan: it is already running (started when
             // the screenshot landed, overlapping the overlay launch) — regions
