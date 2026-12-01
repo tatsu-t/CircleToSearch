@@ -24,15 +24,34 @@ import android.graphics.Bitmap
 object BitmapRepository {
     private var screenshot: Bitmap? = null
 
+    // DIAG: capture generation, incremented on every non-null setScreenshot.
+    // Lets log lines from the service, the activity and the composable be
+    // matched to the same capture.
+    var generation: Int = 0
+        private set
+
     fun setScreenshot(bitmap: Bitmap?) {
+        if (bitmap != null) generation++
         screenshot = bitmap
+        android.util.Log.e(
+            "CTSDiag",
+            "repo.set gen=$generation size=${bitmap?.width}x${bitmap?.height} " +
+                "recycled=${bitmap?.isRecycled} thread=${Thread.currentThread().name}"
+        )
     }
 
     fun getScreenshot(): Bitmap? {
-        return screenshot
+        val bmp = screenshot
+        android.util.Log.e(
+            "CTSDiag",
+            "repo.get gen=$generation size=${bmp?.width}x${bmp?.height} " +
+                "recycled=${bmp?.isRecycled} thread=${Thread.currentThread().name}"
+        )
+        return bmp
     }
 
     fun clear() {
+        android.util.Log.e("CTSDiag", "repo.clear gen=$generation thread=${Thread.currentThread().name}")
         screenshot = null
     }
 }

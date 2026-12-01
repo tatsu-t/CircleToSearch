@@ -1162,16 +1162,29 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
         }
     }
 
+    // DIAG: capture sequencing for diagnosis builds (observation only).
+    private var diagCaptureSeq = 0
+    private var diagCaptureInFlight = false
+
     private fun performCapture(searchModeOverride: Boolean? = null) {
         android.util.Log.d("CircleToSearch", "performCapture called. hasWindowManager=${windowManager != null}")
-        
+
+        // DIAG: sequence + re-entry observation.
+        diagCaptureSeq++
+        val seq = diagCaptureSeq
+        android.util.Log.e("CTSDiag", "performCapture seq=$seq inFlight=$diagCaptureInFlight override=$searchModeOverride")
+        if (diagCaptureInFlight) {
+            android.util.Log.e("CTSDiag", "performCapture seq=$seq RE-ENTRY while previous capture still in flight")
+        }
+        diagCaptureInFlight = true
+
         // Clear repository at the source to prevent any "ghost" flash of old data
         BitmapRepository.clear()
 
-        takeScreenshotNow(searchModeOverride)
+        takeScreenshotNow(searchModeOverride, seq)
     }
 
-    private fun takeScreenshotNow(searchModeOverride: Boolean?) {
+    private fun takeScreenshotNow(searchModeOverride: Boolean?, seq: Int = -1) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             takeScreenshot(
                 Display.DEFAULT_DISPLAY,
@@ -1184,6 +1197,8 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
                             
                             val bitmap = Bitmap.wrapHardwareBuffer(hardwareBuffer, colorSpace)
                             if (bitmap == null) {
+                                android.util.Log.e("CTSDiag", "capture seq=$seq wrapHardwareBuffer returned null")
+                                diagCaptureInFlight = false
                                 hardwareBuffer.close()
                                 return
                             }
@@ -1193,11 +1208,31 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
                             hardwareBuffer.close() // Close buffer after copy
 
                             if (copy == null) {
+                                android.util.Log.e("CTSDiag", "capture seq=$seq bitmap.copy returned null")
+                                diagCaptureInFlight = false
                                 return
                             }
-                            
+
                             // Store in Repository (In-Memory)
                             BitmapRepository.setScreenshot(copy)
+                            android.util.Log.e("CTSDiag", "capture seq=$seq OK gen=${BitmapRepository.generation} size=${copy.width}x${copy.height} config=${copy.config}")
+                            diagCaptureInFlight = false
+
+                            // DIAG: dump the raw capture so it can be compared
+                            // against what the overlay actually showed. Correct
+                            // PNG + garbled overlay = display-side problem;
+                            // garbled PNG = capture-side problem.
+                            Thread {
+                                try {
+                                    val dir = java.io.File(getExternalFilesDir(null), "diag").apply { mkdirs() }
+                                    java.io.FileOutputStream(java.io.File(dir, "last_capture.png")).use { out ->
+                                        copy.compress(Bitmap.CompressFormat.PNG, 100, out)
+                                    }
+                                    android.util.Log.e("CTSDiag", "capture seq=$seq dumped to diag/last_capture.png")
+                                } catch (e: Exception) {
+                                    android.util.Log.e("CTSDiag", "capture seq=$seq dump failed: $e")
+                                }
+                            }.start()
 
                             // Pre-scan: start the instant OCR NOW, in parallel
                             // with the overlay launch — the overlay adopts it
@@ -1214,14 +1249,18 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
                             }
                             // Launch Overlay Immediately
                             launchOverlay(searchModeOverride)
-                            
+
                         } catch (e: Exception) {
+                            android.util.Log.e("CTSDiag", "capture seq=$seq exception: $e")
+                            diagCaptureInFlight = false
                             e.printStackTrace()
                         }
                     }
 
                     override fun onFailure(errorCode: Int) {
                         android.util.Log.e("CircleToSearch", "Screenshot failed with error code: $errorCode")
+                        android.util.Log.e("CTSDiag", "capture seq=$seq FAILED errorCode=$errorCode")
+                        diagCaptureInFlight = false
                     }
                 }
             )
@@ -1230,6 +1269,7 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
 
     fun launchOverlay(searchModeOverride: Boolean? = null) {
         android.util.Log.d("CircleToSearchAccess", "AccessibilityService launching OverlayActivity")
+        android.util.Log.e("CTSDiag", "launchOverlay gen=${BitmapRepository.generation} override=$searchModeOverride")
         // The active window right now is the app the overlay will cover —
         // snapshot it so close can bring that exact app back.
         seedForegroundPackageFromActiveWindow()

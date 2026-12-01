@@ -499,6 +499,16 @@ fun CircleToSearchScreen(
     var uploadedImage by remember(capturedScreenshot) { mutableStateOf<Bitmap?>(null) }
     val screenshot = uploadedImage ?: capturedScreenshot
 
+    // DIAG: observe what the overlay actually composes with.
+    androidx.compose.runtime.LaunchedEffect(capturedScreenshot) {
+        android.util.Log.e(
+            "CTSDiag",
+            "screen compose captured=${capturedScreenshot?.width}x${capturedScreenshot?.height} " +
+                "recycled=${capturedScreenshot?.isRecycled} " +
+                "gen=${com.akslabs.circletosearch.data.BitmapRepository.generation}"
+        )
+    }
+
     // Pixel size of the canvas layer — the image-fit mapping (crop-to-search, chips) needs it.
     var canvasSizePx by remember { mutableStateOf(IntSize.Zero) }
 

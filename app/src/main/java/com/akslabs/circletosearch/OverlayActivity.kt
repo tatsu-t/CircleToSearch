@@ -157,9 +157,11 @@ class OverlayActivity : ComponentActivity() {
         val bitmap = BitmapRepository.getScreenshot()
         if (bitmap != null) {
             android.util.Log.d("CircleToSearch", "Bitmap loaded from Repository. Size: ${bitmap.width}x${bitmap.height}")
+            android.util.Log.e("CTSDiag", "OverlayActivity.loadScreenshot gen=${BitmapRepository.generation} size=${bitmap.width}x${bitmap.height} recycled=${bitmap.isRecycled}")
             screenshotBitmap.value = bitmap
         } else {
             android.util.Log.e("CircleToSearch", "No bitmap in Repository")
+            android.util.Log.e("CTSDiag", "OverlayActivity.loadScreenshot NO BITMAP gen=${BitmapRepository.generation}")
         }
     }
     
